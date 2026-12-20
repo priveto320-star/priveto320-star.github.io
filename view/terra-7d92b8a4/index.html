@@ -47,63 +47,130 @@ const $=id=>document.getElementById(id);
 for(let i=0;i<67;i++){const path=document.createElementNS('http://www.w3.org/2000/svg','path');let d='';for(let j=0;j<241;j++){const a=j*Math.PI/120,r=89+10*i;let f=1+.10*Math.sin(3*a+i*.025)+.055*Math.sin(6*a-i*.048)+.035*Math.cos(9*a+.6)+.09*Math.cos(2*a);let y=438+Math.sin(a)*r*f*1.19;let x=615+Math.cos(a)*r*f+(y-438)*.34+i*.42;d+=(j?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}path.setAttribute('d',d+'Z');path.setAttribute('stroke',i%6?'#7ab9c3':'#bcdbd8');path.setAttribute('stroke-opacity',i%6?'.27':'.46');path.setAttribute('stroke-width',i%6?'.84':'1.35');$('lines').appendChild(path)}
 $('show').onclick=()=>{let show=$('pw').type==='password';$('pw').type=show?'text':'password';$('show').setAttribute('aria-pressed',String(show));$('show').setAttribute('aria-label',show?'Скрыть пароль':'Показать пароль');$('slash').setAttribute('opacity',show?1:0)};
 let cache=null;
+async function parts({part,length,prefix},progress,signal){
+ const buf=new Uint8Array(length),count=Math.ceil(length/part);let cursor=0,done=0;
+ async function pull(){
+ while(cursor<count){
+ const i=cursor++;for(let retry=0;;retry++){
+ try{
+ const req=await fetch(prefix+i+'.bin',{signal,credentials:'omit'});
+ if(!req.ok)throw Error('http');
+ const chunk=new Uint8Array(await req.arrayBuffer());
+ if(chunk.length!==Math.min(length-i*part,part))throw Error('size');
+ buf.set(chunk,i*part);progress(Math.round(++done*100/count));break
+ }catch(e){if(retry>=2||signal?.aborted)throw e;await new Promise(r=>setTimeout(r,400*(1+retry)))}
+ }}}
+ await Promise.all(Array.from({length:Math.min(5,count)},pull));return buf
+}
 async function downloadEncrypted(){
- if(cache)return cache;
- let done=0,ix=0;
- const data=new Uint8Array(14749665),size=524288,count=29;
- async function run(){
- while(ix<count){
- const i=ix++;
- const req=await fetch('./media-'+('00'+i).slice(-3)+'.bin',{credentials:'omit',referrerPolicy:'no-referrer'});
- if(!req.ok)throw Error('download');
- const buf=new Uint8Array(await req.arrayBuffer());
- if(buf.length!==Math.min(size,data.length-i*size))throw Error('download');
- data.set(buf,i*size);done++;
- $('enter').textContent='Загрузка · '+Math.round(100*done/count)+'%';
- }}
- await Promise.all(Array.from({length:5},run));
- $('enter').textContent='Открываю…';
- return cache=data
+ return cache??=await parts({"length":5262435,"part":524288,"prefix":"a-acc83c77d3-"},n=>$('enter').textContent='Загрузка · '+n+'%')
 }
 async function unwrap(raw,password){
  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:raw.slice(0,16),iterations:650000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);
  return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(16,28)},key,raw.subarray(28)))
 }
+
 function mount(raw){
- const len=new DataView(raw.buffer).getUint32(0,true);
- const {inside:doc,model}=JSON.parse(new TextDecoder().decode(raw.subarray(4,4+len)));
- const objectURL=URL.createObjectURL(new Blob([raw.subarray(4+len)],{type:'video/mp4'}));
- document.body.innerHTML=doc;document.title=$('heading').textContent;
- const v=$('player');v.src=objectURL;
- let url=null,slow=false;
- $('open3d').onclick=()=>{
-  v.pause();$('viewer').showModal();
-  if(!url){url=URL.createObjectURL(new Blob([model],{type:'text/html;charset=utf-8'}));$('scene').src=url}
- };
+ const {inside,model,videos,sheets,pdfMeta}=JSON.parse(new TextDecoder().decode(raw));
+ document.body.innerHTML=inside;document.title=$('heading').textContent;
+ const v=$('player'),status=$('status'),again=$('again'),rate=$('rate'),grid=$('chapters');
+ let url=null,controller=null,playUrl=null,slow=false,selected=-1,rows=[];
+ function open3d(hash=''){
+ v.pause();$('viewer').showModal();
+ if(!url)url=URL.createObjectURL(new Blob([model],{type:'text/html;charset=utf-8'}));
+ $('scene').src=url+hash
+ }
+ $('open3d').onclick=()=>open3d();
+ $('yard120').onclick=()=>open3d('#120');$('yard240').onclick=()=>open3d('#240');
  $('close').onclick=()=>$('viewer').close();
  $('viewer').onclose=()=>{if(url){$('scene').removeAttribute('src');URL.revokeObjectURL(url);url=null}};
- window.scrollTo(0,0);
- const chapters=[...document.querySelectorAll('[data-time]')];
- function sync(){
- if(slow && v.currentTime>=28.3){slow=false;v.playbackRate=1;$('rate').value='1'}let active=chapters.filter(b=>Number(b.dataset.time)<=v.currentTime+.025).pop()||chapters[0];
- for(let b of chapters)b.setAttribute('aria-current',b===active?'true':'false');
- $('notes').textContent=active.dataset.text;
+ const sheet=$('sheet'),full=$('sheetViewer');
+ sheets.forEach(([page,title],i)=>{const op=document.createElement('option');op.value=String(i);op.textContent=page+' · '+title;sheet.appendChild(op)});
+ function showSheet(index){
+ let n=(index+sheets.length)%sheets.length;sheet.value=String(n);
+ let [page,title,caption,pic]=sheets[n];
+ $('sheetPic').src=pic;$('sheetPic').alt=title;$('sheetName').textContent=page+' · '+title;
+ $('sheetCaption').textContent='Стр. '+page+' · '+caption;$('scheme3d').hidden=n>=4
  }
- for(let b of chapters)b.onclick=()=>{if(slow){slow=false;v.playbackRate=1;$('rate').value='1'} if(innerWidth<940)v.scrollIntoView({block:'center'});v.currentTime=Number(b.dataset.time);sync();v.play().catch(()=>{});};
- v.ontimeupdate=sync;v.onseeked=sync;sync();
- $('rate').onchange=()=>{slow=false;v.playbackRate=Number($('rate').value)};
- $('again').onclick=()=>{slow=true;v.currentTime=18.55;v.playbackRate=.5;$('rate').value='0.5';v.play().catch(()=>{})};
- $('lock').onclick=()=>{v.pause();URL.revokeObjectURL(objectURL);if(url) URL.revokeObjectURL(url);document.body.replaceChildren();location.reload()};
- window.addEventListener('pagehide',()=>{v.pause();URL.revokeObjectURL(objectURL);document.body.replaceChildren()},{once:true});
+ sheet.onchange=()=>showSheet(+sheet.value);
+ $('prevSheet').onclick=()=>showSheet(+sheet.value-1);$('nextSheet').onclick=()=>showSheet(+sheet.value+1);
+ $('zoom').onclick=$('enlarge').onclick=()=>{v.pause();$('largePic').src=$('sheetPic').src;full.showModal();$('scrollArea').scrollTop=$('scrollArea').scrollLeft=0};
+ $('hideSheet').onclick=$('largePic').onclick=()=>full.close();
+ $('scheme3d').onclick=()=>open3d(['#120','#240','#new120','#new240'][+sheet.value]);
+ $('new120').onclick=()=>open3d('#new120');$('new240').onclick=()=>open3d('#new240');
+ showSheet(0);
+ let pdfURL=null;
+ $('getPDF').onclick=async()=>{
+ const button=$('getPDF');button.disabled=true;
+ try{
+ if(!pdfURL){
+ const data=await parts(pdfMeta,n=>button.textContent='PDF · '+n+'%');
+ const key=await crypto.subtle.importKey('raw',new Uint8Array(pdfMeta.key),'AES-GCM',false,['decrypt']);
+ const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12));
+ pdfURL=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}))
+ }
+ let a=document.createElement('a');a.href=pdfURL;a.download='Kuryk-OTN.pdf';a.click();button.textContent='Скачать схемы · PDF · 6,1 МБ';
+ }catch{button.textContent='Повторить загрузку PDF'}finally{button.disabled=false}
+ };
+
+
+ window.scrollTo(0,0);
+ function speed(s){rate.value=''+s;v.playbackRate=s}
+ function sync(){
+ if(slow&&v.currentTime>=videos[selected].loop[1]){slow=false;speed(1)}
+ const idx=Math.max(0,videos[selected].chapters.filter(c=>c[0]<=v.currentTime+0.04).length-1);
+ rows.forEach((b,i)=>b.setAttribute('aria-current',String(i===idx)));
+ $('notes').textContent=videos[selected].chapters[idx][2];
+ }
+ function go(t,slower){
+ if(!playUrl)return;
+ if(innerWidth<940)v.scrollIntoView({block:'center'});
+ v.currentTime=t;if(slower)speed(.5);else if(slow)speed(1);slow=slower;sync();v.play().catch(()=>{})
+ }
+ function clear(){
+ controller?.abort();v.pause();v.removeAttribute('src');v.load();
+ if(playUrl)URL.revokeObjectURL(playUrl);playUrl=null
+ }
+ function enable(on){for(let b of [again,rate,...rows])b.disabled=!on}
+ async function choose(i){
+ if(i===selected&&playUrl)return;
+ clear();selected=i;slow=false;speed(1);const {signal}=controller=new AbortController(),item=videos[i];
+ for(let j of [0,1])$('choice'+j).setAttribute('aria-pressed',String(j===i));
+ $('retry').hidden=true;v.poster=item.poster;v.setAttribute('aria-label',item.label);
+ $('duration').textContent=item.duration;
+ grid.replaceChildren();rows=item.chapters.map(([t,title])=>{
+ let b=document.createElement('button'),s=document.createElement('span');
+ s.textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');b.append(s,title);b.onclick=()=>go(t,false);grid.appendChild(b);return b
+ });
+ enable(false);sync();
+ try{
+ status.textContent='Загрузка видео…';
+ const data=await parts(item,n=>{if(!signal.aborted)status.textContent=n<100?'Загрузка · '+n+'%':'Открываю видео…'},signal);
+ const key=await crypto.subtle.importKey('raw',new Uint8Array(item.key),'AES-GCM',false,['decrypt']);
+ const mp4=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12));
+ if(signal.aborted)return;
+ playUrl=URL.createObjectURL(new Blob([mp4],{type:'video/mp4'}));v.src=playUrl;
+ enable(true);status.textContent='Full HD · Без звука';
+ }catch(e){if(!signal.aborted){status.textContent='Видео не загрузилось.';$('retry').hidden=false;controller.abort()}}
+ }
+ v.ontimeupdate=v.onseeked=sync;
+ rate.onchange=()=>{slow=false;speed(+rate.value)};
+ again.onclick=()=>go(videos[selected].loop[0],true);
+ $('retry').onclick=()=>choose(selected);
+ $('choice0').onclick=()=>choose(0);$('choice1').onclick=()=>choose(1);
+ $('lock').onclick=()=>{clear();if(url)URL.revokeObjectURL(url);document.body.replaceChildren();location.reload()};
+ window.addEventListener('pagehide',()=>{clear();document.body.replaceChildren()},{once:true});
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+ return choose(0)
 }
+
 $('form').onsubmit=async e=>{
  e.preventDefault();if(!window.crypto?.subtle){$('warning').textContent='Откройте файл в современном браузере локально или по HTTPS.';return}
  $('enter').disabled=true;$('enter').textContent='Открываю…';$('warning').textContent='';
  try{
  const raw=await downloadEncrypted();
- const plain=await unwrap(raw,$('pw').value.trim());$('pw').value='';mount(plain);
+ const plain=await unwrap(raw,$('pw').value.trim());$('pw').value='';await mount(plain);
  }catch(error){if($('warning')){$('pw').value='';$('warning').textContent=cache?'Не удалось открыть презентацию. Проверьте пароль.':'Не удалось загрузить данные. Проверьте подключение и повторите попытку.';$('enter').disabled=false;$('enter').textContent='Повторить';$('pw').focus()}}
 }
 
