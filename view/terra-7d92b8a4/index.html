@@ -63,7 +63,7 @@ async function parts({part,length,prefix},progress,signal){
  await Promise.all(Array.from({length:Math.min(5,count)},pull));return buf
 }
 async function downloadEncrypted(){
- return cache??=await parts({"length":5262435,"part":524288,"prefix":"a-acc83c77d3-"},n=>$('enter').textContent='Загрузка · '+n+'%')
+ return cache??=await parts({"length":5290170,"part":524288,"prefix":"a-19bd672278-"},n=>$('enter').textContent='Загрузка · '+n+'%')
 }
 async function unwrap(raw,password){
  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
@@ -72,7 +72,7 @@ async function unwrap(raw,password){
 }
 
 function mount(raw){
- const {inside,model,videos,sheets,pdfMeta}=JSON.parse(new TextDecoder().decode(raw));
+ const {inside,model,geo,videos,sheets,pdfMeta}=JSON.parse(new TextDecoder().decode(raw));
  document.body.innerHTML=inside;document.title=$('heading').textContent;
  const v=$('player'),status=$('status'),again=$('again'),rate=$('rate'),grid=$('chapters');
  let url=null,controller=null,playUrl=null,slow=false,selected=-1,rows=[];
@@ -115,7 +115,10 @@ function mount(raw){
  };
 
 
- window.scrollTo(0,0);
+ const panel=$('earthPanel');
+ window.addEventListener('message',ev=>{if(ev.source===panel.contentWindow&&ev.data?.kind==='resizeProfile'&&Number.isFinite(ev.data.height))panel.style.height=Math.min(6000,Math.max(280,ev.data.height))+'px'});
+ panel.srcdoc=geo;
+ if(typeof location!=='undefined'&&location.hash==='#geology')$('geology').scrollIntoView();else window.scrollTo(0,0);
  function speed(s){rate.value=''+s;v.playbackRate=s}
  function sync(){
  if(slow&&v.currentTime>=videos[selected].loop[1]){slow=false;speed(1)}
