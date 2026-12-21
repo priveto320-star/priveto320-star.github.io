@@ -63,7 +63,7 @@ async function parts({part,length,prefix},progress,signal){
  await Promise.all(Array.from({length:Math.min(5,count)},pull));return buf
 }
 async function downloadEncrypted(){
- return cache??=await parts({"length":5290170,"part":524288,"prefix":"a-19bd672278-"},n=>$('enter').textContent='Загрузка · '+n+'%')
+ return cache??=await parts({"length":5572044,"part":524288,"prefix":"a-b49715831d-"},n=>$('enter').textContent='Загрузка · '+n+'%')
 }
 async function unwrap(raw,password){
  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
