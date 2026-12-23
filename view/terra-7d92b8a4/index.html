@@ -45,27 +45,31 @@
 async function refresh(plain,patch) {
  const hash=await crypto.subtle.digest('SHA-256',plain);
  const hk=await crypto.subtle.importKey('raw',hash,'HKDF',false,['deriveKey']);
- const payload=await parts({"prefix": "p-583e73bc2fb7c4b8-", "part": 1766843, "length": 1766843},n=>$('enter').textContent=(english?'Opening · ':'Открываю · ')+n+'%');
+ const payload=await parts({"prefix": "p-1c739acb413743f0-", "part": 1899405, "length": 1899405},n=>$('enter').textContent=(english?'Opening · ':'Открываю · ')+n+'%');
  const key=await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:payload.subarray(0,16),info:new TextEncoder().encode('Terra review media v2')},hk,{name:'AES-GCM',length:256},false,['decrypt']);
  const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.subarray(16,28)},key,payload.subarray(28));
  const pack=JSON.parse(new TextDecoder().decode(data));
  const n=Number(english),L=(a,b)=>english?b:a;
  patch.model=pack.models[n].replace('@@GROUND@@',pack.ground);
  const film=patch.videos[3];
- Object.assign(film,{duration:'03:22',loop:[70,77],stream:pack.stream,key:pack.key,chapters:pack.chapters[n],poster:pack.poster,label:L('Курык · Погрузка на две палубы','Kuryk · Loading both decks')});
+ Object.assign(film,{duration:'03:34',loop:[82,89],stream:pack.stream,key:pack.key,chapters:pack.chapters[n],poster:pack.poster,label:pack.texts[n].name});
  const pointers=L(['Общий план','Две палубы','Стык с берегом','Два парома'],['Overview','Both decks','Shore connection','Two ferries']);
  const links=pointers.map((a,k)=>'<button class="minor" type="button" data-tour="'+[0,10,9,11][k]+'">'+a+'</button>').join('');
- patch.inside=patch.inside.replace(/(<button [^>]*id="choice3"[^>]*>)[^<]*/,'$1'+L('Терминал и манёвры','Terminal & shunting')+' · 4K · 3:22')
+ patch.inside=patch.inside.replace(/(<button [^>]*id="choice3"[^>]*>)[^<]*/,'$1'+L('Терминал и манёвры','Terminal & shunting')+' · 4K · 3:34')
  .replace(/<button [^>]*id="siteTour"[^>]*>[^<]*<\/button>/,'')
  .replace(/(<section [^>]*class="playergrid")/,'<div class="jump3d"><button class="minor" id="siteTour">3D &nbsp; / &nbsp; '+L('Паром','Ferry')+'</button>'+links+'</div>$1')
- .replace(/<p>(?:С 01:10 в обзорном фильме|Watch the return leg from 01:10)[^<]*<\/p>/,'<p>'+L('В фильме 4К с 02:12 видны все восемь вагонов. В 02:19 начинается выгрузка с верхней палубы на А4, в 02:40 — с главной на А2. В парке группы снова соединяют.','At 02:12 in the 4K film you can see all eight cars. At 02:19 the upper deck is unloaded to A4. At 02:40 the main deck is unloaded to A2. The cuts are then coupled in the yard.')+'</p>')
  .replace('На первом видео','В фильме 01').replace('на втором крупно','в фильме 02 крупно')
  .replace('</style>',`.jump3d{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 18px}.jump3d button{font-size:14px;padding:.62em .95em;border-radius:6px}.jump3d button:first-child{color:#82ebd7;border-color:#4e938a}.jump3d button:hover{background:#244049}.tabs{margin-bottom:12px}.tabs #status{font-variant-numeric:tabular-nums}#player{width:100%;aspect-ratio:16/9;object-fit:contain;background:#07121a}#chapters{overflow:auto;max-height:clamp(245px,32vw,470px);scrollbar-color:#507480 transparent}#chapters button[aria-current=true]{background:#16363e;border-left:3px solid #80dfce}#viewer{padding:0;width:98vw;max-width:98vw;height:96vh;height:96dvh;max-height:96dvh}#viewer iframe{width:100%;flex:1;min-height:0;border:none}#viewer[open]{display:flex;flex-direction:column}@media(max-width:720px){.jump3d{gap:5px}.jump3d button{font-size:13px}#chapters{max-height:250px}.tabs #status{margin:0;width:100%}}</style>`);
  if(!patch.inside.includes('id="siteTour"'))patch.inside=patch.inside.replace('<div class="tabs">','<div class="jump3d"><button class="minor" id="siteTour">3D</button>'+links+'</div><div class="tabs">');
+ const ext=pack.texts[n];
+ patch.inside=patch.inside.replace(/<section (?=[^>]*id="principle")/,()=>ext.note+'<section ')
+ .replace('<a href="#principle">',()=>'<a href="#pz" class="noteNav">'+ext.short+'</a><a href="#principle">')
+ .replace('<div class="jump3d">',()=>'<div class="jump3d"><a href="#pz" class="noteJump">'+ext.name+' ↓</a>')
+ .replace('</style>',()=>ext.style+'</style>')
+ .replace(/(<h3>120 [^<]*<\/h3>\s*<p>)[^<]+/,(s,a)=>a+ext.small)
+ .replace(/(<h3>240 [^<]*<\/h3>\s*<p>)[^<]+/,(s,a)=>a+ext.large)
+ .replace(/<p>(?:С 01:10 в обзорном фильме|Watch the return leg from 01:10)[^<]*<\/p>/,()=>'<p>'+ext.back+'</p>');
 }
-
-
-
 const $=id=>document.getElementById(id);
 for(let i=0;i<67;i++){const path=document.createElementNS('http://www.w3.org/2000/svg','path');let d='';for(let j=0;j<241;j++){const a=j*Math.PI/120,r=89+10*i;let f=1+.10*Math.sin(3*a+i*.025)+.055*Math.sin(6*a-i*.048)+.035*Math.cos(9*a+.6)+.09*Math.cos(2*a);let y=438+Math.sin(a)*r*f*1.19;let x=615+Math.cos(a)*r*f+(y-438)*.34+i*.42;d+=(j?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}path.setAttribute('d',d+'Z');path.setAttribute('stroke',i%6?'#7ab9c3':'#bcdbd8');path.setAttribute('stroke-opacity',i%6?'.27':'.46');path.setAttribute('stroke-width',i%6?'.84':'1.35');$('lines').appendChild(path)}
 $('show').onclick=()=>{let show=$('pw').type==='password';$('pw').type=show?'text':'password';$('show').setAttribute('aria-pressed',String(show));$('show').setAttribute('aria-label',english?(show?'Hide password':'Show password'):(show?'Скрыть пароль':'Показать пароль'));$('slash').setAttribute('opacity',show?1:0)};
@@ -302,7 +306,29 @@ async function openFilm(item,signal){
  $('lock').onclick=()=>{clear();if(url)URL.revokeObjectURL(url);document.body.replaceChildren();location.reload()};
  window.addEventListener('pagehide',()=>{clear();document.body.replaceChildren()},{once:true});
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
- $('choice2').onclick=()=>choose(2);$('choice3').onclick=()=>choose(3);return choose(3)
+  let ticket=0;
+ async function locationInFilm(){
+   const id=++ticket,hash=location.hash;
+   if(hash==='#pz'){$('pz')?.scrollIntoView({block:'start'});return}
+   const found=hash.match(/^#film-(\d{1,3})$/);
+   if(!found||Number(found[1])>=214)return;
+   const target=Number(found[1]);
+   if(selected!==3||!playUrl||controller?.signal.aborted)await choose(3);
+   if(id!==ticket||selected!==3||controller?.signal.aborted||!playUrl)return;
+   const position=()=>{
+    if(id!==ticket||selected!==3||controller?.signal.aborted)return;
+    v.pause();slow=false;speed(1);v.currentTime=target;sync();
+    v.scrollIntoView({block:'center',behavior:'instant'});
+   };
+   if(v.readyState>=1)position();
+   else v.addEventListener('loadedmetadata',position,{once:true,signal:controller.signal});
+ }
+ window.addEventListener('hashchange',locationInFilm);
+ $('choice2').onclick=()=>choose(2);$('choice3').onclick=()=>choose(3);
+ if(location.hash==='#film-0'||/^#film-\d{1,3}$/.test(location.hash)&&Number(location.hash.slice(6))<214)return locationInFilm();
+ if(location.hash==='#pz')requestAnimationFrame(locationInFilm);
+ return choose(3)
+
 }
 
 $('form').onsubmit=async e=>{
